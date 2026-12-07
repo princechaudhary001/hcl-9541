@@ -18,7 +18,7 @@ Microservices-based Human Resource Management System integrated into `hcl-9541`.
 - Node.js & npm
 - MySQL running on `localhost:3306`
 
-Databases (`hrms_hrmsdatabase` and `hrms_payroll`) are configured with `createDatabaseIfNotExist=true`. Credentials default to `root` / `Basti@1014` and can be overridden via `DB_USERNAME` and `DB_PASSWORD` environment variables.
+Databases (`hrms_hrmsdatabase` and `hrms_payroll`) are configured with `createDatabaseIfNotExist=true`. Credentials default to `root` / `1234` and can be overridden via `DB_USERNAME` and `DB_PASSWORD` environment variables.
 
 ## Startup Order
 

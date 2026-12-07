@@ -1,0 +1,97 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hrms-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ChangeMeStrongPassword!}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  eureka-server:
+    build:
+      context: ./hrmsEurekaServer
+    container_name: hrms-eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    environment:
+      EUREKA_HOST: eureka-server
+      JAVA_OPTS: ${EUREKA_JAVA_OPTS:--Xms64m -Xmx192m}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8761 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  attendance-service:
+    build:
+      context: ./hrmsdatabase
+    container_name: hrms-attendance
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: hrms_hrmsdatabase
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ChangeMeStrongPassword!}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_OPTS: ${ATTENDANCE_JAVA_OPTS:--Xms64m -Xmx256m}
+
+  payroll-service:
+    build:
+      context: ./hrmsPayroll
+    container_name: hrms-payroll
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: hrms_payroll
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ChangeMeStrongPassword!}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_OPTS: ${PAYROLL_JAVA_OPTS:--Xms64m -Xmx256m}
+
+  api-gateway:
+    build:
+      context: ./hrmsApiGateway
+    container_name: hrms-gateway
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      JAVA_OPTS: ${GATEWAY_JAVA_OPTS:--Xms64m -Xmx192m}
+
+  frontend:
+    build:
+      context: ./hrms-frontend
+    container_name: hrms-frontend
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - "80:80"
+
+volumes:
+  mysql_data:
